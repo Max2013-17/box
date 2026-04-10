@@ -513,23 +513,10 @@
             // Add current user to player list as matchmaking
             refreshPlayerList();
             
-            // Simulate finding other players
+            // Simulate finding other real players (no bots)
             matchmakingInterval = setInterval(() => {
-                const botNames = ['Player123', 'ProGamer', 'NoobMaster', 'CoolDude', 'GameKing'];
-                if (Math.random() > 0.7 && availablePlayers.length < 5) {
-                    const randomName = botNames[Math.floor(Math.random() * botNames.length)];
-                    if (!availablePlayers.find(p => p.name === randomName)) {
-                        availablePlayers.push({
-                            name: randomName,
-                            isBot: true,
-                            matchmaking: Math.random() > 0.5
-                        });
-                        refreshPlayerList();
-                    }
-                }
-                
-                // Check for match
-                const otherMatchmaking = availablePlayers.find(p => p.name !== currentUser && p.matchmaking);
+                // Check for match with real players only
+                const otherMatchmaking = availablePlayers.find(p => p.name !== currentUser && p.matchmaking && !p.isBot);
                 if (otherMatchmaking && Math.random() > 0.7) {
                     startMatchWith(otherMatchmaking.name);
                 }
@@ -557,7 +544,7 @@
             }
 
             availablePlayers.forEach(player => {
-                if (player.name === currentUser) return;
+                if (player.name === currentUser || player.isBot) return;
                 
                 const el = document.createElement('div');
                 el.className = 'player-item' + (player.matchmaking ? ' matchmaking' : '');
@@ -673,8 +660,9 @@
             showScreen('gameScreen');
             gameRunning = true;
             
-            // Mouse control for blue paddle
+            // Mouse/touch control for blue paddle (left side)
             canvas.addEventListener('mousemove', handleMouseMove);
+            canvas.addEventListener('touchmove', handleTouchMove, { passive: false });
             
             gameLoop = setInterval(updateGame, 1000/60);
         }
@@ -687,6 +675,7 @@
             }
             if (canvas) {
                 canvas.removeEventListener('mousemove', handleMouseMove);
+                canvas.removeEventListener('touchmove', handleTouchMove);
             }
         }
 
@@ -694,6 +683,18 @@
             const rect = canvas.getBoundingClientRect();
             const mouseY = e.clientY - rect.top;
             paddle1.y = mouseY - paddle1.height / 2;
+            
+            // Keep paddle in bounds
+            if (paddle1.y < 0) paddle1.y = 0;
+            if (paddle1.y > canvas.height - paddle1.height) 
+                paddle1.y = canvas.height - paddle1.height;
+        }
+
+        function handleTouchMove(e) {
+            e.preventDefault();
+            const rect = canvas.getBoundingClientRect();
+            const touchY = e.touches[0].clientY - rect.top;
+            paddle1.y = touchY - paddle1.height / 2;
             
             // Keep paddle in bounds
             if (paddle1.y < 0) paddle1.y = 0;
@@ -724,7 +725,7 @@
                 increaseSpeed();
             }
             
-            // AI for red paddle (or network opponent simulation)
+            // AI for red paddle (only in bot mode)
             moveAI();
             
             // Scoring
@@ -757,22 +758,15 @@
         }
 
         function moveAI() {
+            if (gameMode !== 'bot') return;
+            
             const targetY = ball.y - paddle2.height / 2;
             
-            if (gameMode === 'bot') {
-                // Bot follows ball with some delay
-                if (paddle2.y < targetY - 10) {
-                    paddle2.y += paddle2.speed * 0.85;
-                } else if (paddle2.y > targetY + 10) {
-                    paddle2.y -= paddle2.speed * 0.85;
-                }
-            } else {
-                // Network mode - simulate opponent movement
-                if (paddle2.y < targetY - 10) {
-                    paddle2.y += paddle2.speed * 0.8;
-                } else if (paddle2.y > targetY + 10) {
-                    paddle2.y -= paddle2.speed * 0.8;
-                }
+            // Bot follows ball with some delay
+            if (paddle2.y < targetY - 10) {
+                paddle2.y += paddle2.speed * 0.85;
+            } else if (paddle2.y > targetY + 10) {
+                paddle2.y -= paddle2.speed * 0.85;
             }
             
             // Keep paddle in bounds
