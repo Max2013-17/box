@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pong Battle - Игра</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: white;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 900px;
+            padding: 20px;
+        }
+
+        .screen {
+            display: none;
+            text-align: center;
+        }
+
+        .screen.active {
+            display: block;
+        }
+
+        h1 {
+            font-size: 3em;
+            margin-bottom: 20px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+            color: #00d4ff;
+        }
+
+        h2 {
+            font-size: 2em;
+            margin-bottom: 15px;
+            color: #00d4ff;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        input[type="text"], input[type="password"] {
+            width: 300px;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 25px;
+            font-size: 16px;
+            outline: none;
+            background: rgba(255,255,255,0.1);
+            color: white;
+            border: 2px solid #00d4ff;
+        }
+
+        input::placeholder {
+            color: rgba(255,255,255,0.5);
+        }
+
+        button {
+            padding: 12px 30px;
+            font-size: 16px;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            margin: 10px;
+            transition: all 0.3s ease;
+            font-weight: bold;
+        }
+
+        .btn-primary {
+            background: linear-gradient(45deg, #00d4ff, #0099cc);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: scale(1.05);
+            box-shadow: 0 5px 15px rgba(0,212,255,0.4);
+        }
+
+        .btn-secondary {
+            background: linear-gradient(45deg, #ff6b6b, #ee5a5a);
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            transform: scale(1.05);
+            box-shadow: 0 5px 15px rgba(255,107,107,0.4);
+        }
+
+        .btn-success {
+            background: linear-gradient(45deg, #51cf66, #40c057);
+            color: white;
+        }
+
+        .btn-success:hover {
+            transform: scale(1.05);
+            box-shadow: 0 5px 15px rgba(81,207,102,0.4);
+        }
+
+        .error-msg {
+            color: #ff6b6b;
+            margin-top: 10px;
+            font-size: 14px;
+        }
+
+        .score-display {
+            font-size: 1.5em;
+            margin: 20px 0;
+            padding: 15px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 10px;
+        }
+
+        /* Game Canvas */
+        #gameCanvas {
+            background: linear-gradient(180deg, #0f0f23 0%, #1a1a3e 100%);
+            border: 3px solid #00d4ff;
+            border-radius: 10px;
+            display: block;
+            margin: 0 auto;
+            box-shadow: 0 0 20px rgba(0,212,255,0.3);
+        }
+
+        .game-info {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+            font-size: 1.2em;
+        }
+
+        .blue-score {
+            color: #4da6ff;
+        }
+
+        .red-score {
+            color: #ff6b6b;
+        }
+
+        /* Network Game */
+        .player-list {
+            max-height: 300px;
+            overflow-y: auto;
+            background: rgba(255,255,255,0.05);
+            border-radius: 10px;
+            padding: 15px;
+            margin: 20px 0;
+        }
+
+        .player-item {
+            padding: 10px 15px;
+            margin: 5px 0;
+            background: rgba(0,212,255,0.1);
+            border-radius: 5px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .player-item:hover {
+            background: rgba(0,212,255,0.3);
+            transform: translateX(5px);
+        }
+
+        .player-item.matchmaking {
+            background: rgba(255,215,0,0.2);
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.6; }
+        }
+
+        .countdown {
+            font-size: 5em;
+            color: #ffd700;
+            text-shadow: 0 0 20px rgba(255,215,0,0.5);
+            animation: countdownPulse 1s infinite;
+        }
+
+        @keyframes countdownPulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.2); }
+        }
+
+        .menu-buttons {
+            margin-top: 30px;
+        }
+
+        .user-info {
+            background: rgba(255,255,255,0.1);
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Auth Screen -->
+        <div id="authScreen" class="screen active">
+            <h1>🏓 Pong Battle</h1>
+            <div id="loginForm">
+                <h2>Вход в аккаунт</h2>
+                <div class="form-group">
+                    <input type="text" id="loginUsername" placeholder="Имя пользователя">
+                </div>
+                <div class="form-group">
+                    <input type="password" id="loginPassword" placeholder="Пароль">
+                </div>
+                <button class="btn-primary" onclick="login()">Войти</button>
+                <p style="margin-top: 15px;">Нет аккаунта? <a href="#" style="color: #00d4ff;" onclick="showRegister()">Зарегистрироваться</a></p>
+                <p class="error-msg" id="loginError"></p>
+            </div>
+
+            <div id="registerForm" class="hidden">
+                <h2>Регистрация</h2>
+                <div class="form-group">
+                    <input type="text" id="regUsername" placeholder="Имя пользователя">
+                </div>
+                <div class="form-group">
+                    <input type="password" id="regPassword" placeholder="Пароль">
+                </div>
+                <button class="btn-success" onclick="register()">Зарегистрироваться</button>
+                <p style="margin-top: 15px;">Есть аккаунт? <a href="#" style="color: #00d4ff;" onclick="showLogin()">Войти</a></p>
+                <p class="error-msg" id="regError"></p>
+            </div>
+        </div>
+
+        <!-- Main Menu -->
+        <div id="menuScreen" class="screen">
+            <h1>🏓 Pong Battle</h1>
+            <div class="user-info">
+                <p>Игрок: <strong id="displayUsername"></strong></p>
+                <p>Очки: <strong id="displayScore" style="color: #ffd700;">0</strong></p>
+            </div>
+            <div class="menu-buttons">
+                <button class="btn-primary" onclick="startNetworkGame()">🌐 Сетевая игра</button>
+                <button class="btn-secondary" onclick="startBotGame()">🤖 Бой с ботом</button>
+                <button class="btn-success" onclick="logout()">🚪 Выход из аккаунта</button>
+            </div>
+        </div>
+
+        <!-- Network Game Lobby -->
+        <div id="networkScreen" class="screen">
+            <h2>🌐 Сетевая игра</h2>
+            <p>Нажмите на игрока для вызова или ожидайте вызова</p>
+            <button class="btn-primary" onclick="toggleMatchmaking()">🔍 Поиск соперника</button>
+            <div class="player-list" id="playerList"></div>
+            <button class="btn-secondary" onclick="backToMenu()">← Назад в меню</button>
+        </div>
+
+        <!-- Countdown Screen -->
+        <div id="countdownScreen" class="screen">
+            <h2>Приготовьтесь!</h2>
+            <div class="countdown" id="countdownDisplay">3</div>
+            <p id="vsText"></p>
+        </div>
+
+        <!-- Game Screen -->
+        <div id="gameScreen" class="screen">
+            <div class="game-info">
+                <span class="blue-score">Синий: <span id="blueScoreDisplay">0</span></span>
+                <span>До 2 побед</span>
+                <span class="red-score">Красный: <span id="redScoreDisplay">0</span></span>
+            </div>
+            <canvas id="gameCanvas" width="800" height="500"></canvas>
+            <p id="gameMessage" style="margin-top: 15px; font-size: 1.2em;"></p>
+        </div>
+
+        <!-- Game Over Screen -->
+        <div id="gameOverScreen" class="screen">
+            <h1 id="winnerText">🏆 Победа!</h1>
+            <p id="pointsChange" style="font-size: 1.5em; margin: 20px 0;"></p>
+            <p id="totalScore" style="font-size: 1.2em; color: #ffd700;"></p>
+            <button class="btn-primary" onclick="backToMenu()">В меню</button>
+        </div>
+    </div>
+
+    <script>
+        // === User System ===
+        let currentUser = null;
+        let users = JSON.parse(localStorage.getItem('pongUsers')) || {};
+
+        function saveUsers() {
+            localStorage.setItem('pongUsers', JSON.stringify(users));
+        }
+
+        function showRegister() {
+            document.getElementById('loginForm').classList.add('hidden');
+            document.getElementById('registerForm').classList.remove('hidden');
+        }
+
+        function showLogin() {
+            document.getElementById('registerForm').classList.add('hidden');
+            document.getElementById('loginForm').classList.remove('hidden');
+        }
+
+        function register() {
+            const username = document.getElementById('regUsername').value.trim();
+            const password = document.getElementById('regPassword').value.trim();
+            const errorEl = document.getElementById('regError');
+
+            if (!username || !password) {
+                errorEl.textContent = 'Заполните все поля';
+                return;
+            }
+
+            if (users[username]) {
+                errorEl.textContent = 'Пользователь уже существует';
+                return;
+            }
+
+            users[username] = {
+                password: password,
+                score: 0
+            };
+            saveUsers();
+            errorEl.textContent = '';
+            alert('Регистрация успешна! Теперь войдите.');
+            showLogin();
+        }
+
+        function login() {
+            const username = document.getElementById('loginUsername').value.trim();
+            const password = document.getElementById('loginPassword').value.trim();
+            const errorEl = document.getElementById('loginError');
+
+            if (!username || !password) {
+                errorEl.textContent = 'Заполните все поля';
+                return;
+            }
+
+            if (!users[username] || users[username].password !== password) {
+                errorEl.textContent = 'Неверное имя или пароль';
+                return;
+            }
+
+            currentUser = username;
+            errorEl.textContent = '';
+            updateUserInfo();
+            showScreen('menuScreen');
+        }
+
+        function logout() {
+            currentUser = null;
+            document.getElementById('loginUsername').value = '';
+            document.getElementById('loginPassword').value = '';
+            showScreen('authScreen');
+        }
+
+        function updateUserInfo() {
+            if (currentUser) {
+                document.getElementById('displayUsername').textContent = currentUser;
+                document.getElementById('displayScore').textContent = users[currentUser].score;
+            }
+        }
+
+        function updateScore(points) {
+            if (currentUser) {
+                users[currentUser].score += points;
+                saveUsers();
+                updateUserInfo();
+            }
+        }
+
+        // === Screen Management ===
+        function showScreen(screenId) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(screenId).classList.add('active');
+        }
+
+        function backToMenu() {
+            stopGame();
+            stopMatchmaking();
+            showScreen('menuScreen');
+            updateUserInfo();
+        }
+
+        // === Network Game ===
+        let isMatchmaking = false;
+        let matchmakingInterval = null;
+        let availablePlayers = [];
+        let selectedOpponent = null;
+        let gameMode = 'bot'; // 'bot' or 'network'
+        let opponentName = '';
+
+        function toggleMatchmaking() {
+            if (isMatchmaking) {
+                stopMatchmaking();
+            } else {
+                startMatchmaking();
+            }
+        }
+
+        function startMatchmaking() {
+            isMatchmaking = true;
+            document.querySelector('#networkScreen button').textContent = '❌ Отмена поиска';
+            
+            // Add current user to player list as matchmaking
+            refreshPlayerList();
+            
+            // Simulate finding other players
+            matchmakingInterval = setInterval(() => {
+                const botNames = ['Player123', 'ProGamer', 'NoobMaster', 'CoolDude', 'GameKing'];
+                if (Math.random() > 0.7 && availablePlayers.length < 5) {
+                    const randomName = botNames[Math.floor(Math.random() * botNames.length)];
+                    if (!availablePlayers.find(p => p.name === randomName)) {
+                        availablePlayers.push({
+                            name: randomName,
+                            isBot: true,
+                            matchmaking: Math.random() > 0.5
+                        });
+                        refreshPlayerList();
+                    }
+                }
+                
+                // Check for match
+                const otherMatchmaking = availablePlayers.find(p => p.name !== currentUser && p.matchmaking);
+                if (otherMatchmaking && Math.random() > 0.7) {
+                    startMatchWith(otherMatchmaking.name);
+                }
+            }, 2000);
+        }
+
+        function stopMatchmaking() {
+            isMatchmaking = false;
+            clearInterval(matchmakingInterval);
+            document.querySelector('#networkScreen button').textContent = '🔍 Поиск соперника';
+            availablePlayers = [];
+            refreshPlayerList();
+        }
+
+        function refreshPlayerList() {
+            const listEl = document.getElementById('playerList');
+            listEl.innerHTML = '';
+            
+            // Show current user if matchmaking
+            if (isMatchmaking) {
+                const selfEl = document.createElement('div');
+                selfEl.className = 'player-item matchmaking';
+                selfEl.innerHTML = `<span>${currentUser} (Вы)</span><span>🔍 Ищет...</span>`;
+                listEl.appendChild(selfEl);
+            }
+
+            availablePlayers.forEach(player => {
+                if (player.name === currentUser) return;
+                
+                const el = document.createElement('div');
+                el.className = 'player-item' + (player.matchmaking ? ' matchmaking' : '');
+                el.innerHTML = `<span>${player.name}</span><span>${player.matchmaking ? '🔍 Ищет...' : '🎮 Готов'}</span>`;
+                
+                if (player.matchmaking && !isMatchmaking) {
+                    el.onclick = () => startMatchWith(player.name);
+                }
+                
+                listEl.appendChild(el);
+            });
+        }
+
+        function startMatchWith(opponent) {
+            selectedOpponent = opponent;
+            opponentName = opponent;
+            gameMode = 'network';
+            
+            // Simulate acceptance
+            setTimeout(() => {
+                startCountdown();
+            }, 1000);
+        }
+
+        // === Bot Game ===
+        function startBotGame() {
+            gameMode = 'bot';
+            opponentName = 'Бот';
+            startCountdown();
+        }
+
+        function startNetworkGame() {
+            showScreen('networkScreen');
+            availablePlayers = [];
+            refreshPlayerList();
+        }
+
+        // === Countdown ===
+        function startCountdown() {
+            stopMatchmaking();
+            showScreen('countdownScreen');
+            let count = 3;
+            const display = document.getElementById('countdownDisplay');
+            const vsText = document.getElementById('vsText');
+            
+            vsText.textContent = `${currentUser} VS ${opponentName}`;
+            
+            const interval = setInterval(() => {
+                display.textContent = count;
+                count--;
+                
+                if (count < 0) {
+                    clearInterval(interval);
+                    startGame();
+                }
+            }, 1000);
+        }
+
+        // === Game Logic ===
+        let canvas, ctx;
+        let gameRunning = false;
+        let gameLoop = null;
+        
+        // Game objects
+        let ball = {};
+        let paddle1 = {}; // Blue (left)
+        let paddle2 = {}; // Red (right)
+        let score1 = 0;
+        let score2 = 0;
+        let wins1 = 0;
+        let wins2 = 0;
+        let ballSpeed = 5;
+
+        function initGame() {
+            canvas = document.getElementById('gameCanvas');
+            ctx = canvas.getContext('2d');
+            
+            ball = {
+                x: canvas.width / 2,
+                y: canvas.height / 2,
+                radius: 10,
+                speedX: ballSpeed,
+                speedY: ballSpeed
+            };
+            
+            paddle1 = {
+                x: 10,
+                y: canvas.height / 2 - 50,
+                width: 15,
+                height: 100,
+                speed: 8
+            };
+            
+            paddle2 = {
+                x: canvas.width - 25,
+                y: canvas.height / 2 - 50,
+                width: 15,
+                height: 100,
+                speed: 8
+            };
+            
+            score1 = 0;
+            score2 = 0;
+            wins1 = 0;
+            wins2 = 0;
+            ballSpeed = 5;
+            
+            updateScoreDisplay();
+        }
+
+        function startGame() {
+            initGame();
+            showScreen('gameScreen');
+            gameRunning = true;
+            
+            // Mouse control for blue paddle
+            canvas.addEventListener('mousemove', handleMouseMove);
+            
+            gameLoop = setInterval(updateGame, 1000/60);
+        }
+
+        function stopGame() {
+            gameRunning = false;
+            if (gameLoop) {
+                clearInterval(gameLoop);
+                gameLoop = null;
+            }
+            if (canvas) {
+                canvas.removeEventListener('mousemove', handleMouseMove);
+            }
+        }
+
+        function handleMouseMove(e) {
+            const rect = canvas.getBoundingClientRect();
+            const mouseY = e.clientY - rect.top;
+            paddle1.y = mouseY - paddle1.height / 2;
+            
+            // Keep paddle in bounds
+            if (paddle1.y < 0) paddle1.y = 0;
+            if (paddle1.y > canvas.height - paddle1.height) 
+                paddle1.y = canvas.height - paddle1.height;
+        }
+
+        function updateGame() {
+            if (!gameRunning) return;
+            
+            // Move ball
+            ball.x += ball.speedX;
+            ball.y += ball.speedY;
+            
+            // Ball collision with top/bottom
+            if (ball.y - ball.radius < 0 || ball.y + ball.radius > canvas.height) {
+                ball.speedY = -ball.speedY;
+            }
+            
+            // Paddle collision
+            if (checkPaddleCollision(paddle1)) {
+                ball.speedX = Math.abs(ball.speedX);
+                increaseSpeed();
+            }
+            
+            if (checkPaddleCollision(paddle2)) {
+                ball.speedX = -Math.abs(ball.speedX);
+                increaseSpeed();
+            }
+            
+            // AI for red paddle (or network opponent simulation)
+            moveAI();
+            
+            // Scoring
+            if (ball.x < 0) {
+                score2++;
+                resetBall();
+                checkWin();
+            } else if (ball.x > canvas.width) {
+                score1++;
+                resetBall();
+                checkWin();
+            }
+            
+            updateScoreDisplay();
+            draw();
+        }
+
+        function checkPaddleCollision(paddle) {
+            return ball.x - ball.radius < paddle.x + paddle.width &&
+                   ball.x + ball.radius > paddle.x &&
+                   ball.y > paddle.y &&
+                   ball.y < paddle.y + paddle.height;
+        }
+
+        function increaseSpeed() {
+            ballSpeed += 0.3;
+            const speedMultiplier = ballSpeed / 5;
+            ball.speedX = Math.sign(ball.speedX) * ballSpeed;
+            ball.speedY = ball.speedY * speedMultiplier;
+        }
+
+        function moveAI() {
+            const targetY = ball.y - paddle2.height / 2;
+            
+            if (gameMode === 'bot') {
+                // Bot follows ball with some delay
+                if (paddle2.y < targetY - 10) {
+                    paddle2.y += paddle2.speed * 0.85;
+                } else if (paddle2.y > targetY + 10) {
+                    paddle2.y -= paddle2.speed * 0.85;
+                }
+            } else {
+                // Network mode - simulate opponent movement
+                if (paddle2.y < targetY - 10) {
+                    paddle2.y += paddle2.speed * 0.8;
+                } else if (paddle2.y > targetY + 10) {
+                    paddle2.y -= paddle2.speed * 0.8;
+                }
+            }
+            
+            // Keep paddle in bounds
+            if (paddle2.y < 0) paddle2.y = 0;
+            if (paddle2.y > canvas.height - paddle2.height) 
+                paddle2.y = canvas.height - paddle2.height;
+        }
+
+        function resetBall() {
+            ball.x = canvas.width / 2;
+            ball.y = canvas.height / 2;
+            ballSpeed = 5;
+            ball.speedX = -ball.speedX;
+            ball.speedY = (Math.random() - 0.5) * ballSpeed * 2;
+        }
+
+        function checkWin() {
+            if (score1 >= 2) {
+                wins1++;
+                endGame(true);
+            } else if (score2 >= 2) {
+                wins2++;
+                endGame(false);
+            }
+        }
+
+        function updateScoreDisplay() {
+            document.getElementById('blueScoreDisplay').textContent = score1;
+            document.getElementById('redScoreDisplay').textContent = score2;
+        }
+
+        function draw() {
+            // Clear canvas
+            ctx.fillStyle = '#0f0f23';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Draw center line
+            ctx.setLineDash([10, 10]);
+            ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+            ctx.beginPath();
+            ctx.moveTo(canvas.width / 2, 0);
+            ctx.lineTo(canvas.width / 2, canvas.height);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            
+            // Draw paddles
+            // Blue paddle
+            ctx.fillStyle = '#4da6ff';
+            ctx.shadowColor = '#4da6ff';
+            ctx.shadowBlur = 15;
+            ctx.fillRect(paddle1.x, paddle1.y, paddle1.width, paddle1.height);
+            
+            // Red paddle
+            ctx.fillStyle = '#ff6b6b';
+            ctx.shadowColor = '#ff6b6b';
+            ctx.shadowBlur = 15;
+            ctx.fillRect(paddle2.x, paddle2.y, paddle2.width, paddle2.height);
+            
+            // Draw ball
+            ctx.fillStyle = '#ffffff';
+            ctx.shadowColor = '#ffffff';
+            ctx.shadowBlur = 20;
+            ctx.beginPath();
+            ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+            ctx.fill();
+            
+            ctx.shadowBlur = 0;
+        }
+
+        function endGame(playerWon) {
+            stopGame();
+            
+            const points = playerWon ? 100 : -50;
+            updateScore(points);
+            
+            const winnerText = document.getElementById('winnerText');
+            const pointsChange = document.getElementById('pointsChange');
+            const totalScore = document.getElementById('totalScore');
+            
+            if (playerWon) {
+                winnerText.textContent = '🏆 Победа!';
+                winnerText.style.color = '#51cf66';
+            } else {
+                winnerText.textContent = '💀 Поражение';
+                winnerText.style.color = '#ff6b6b';
+            }
+            
+            pointsChange.textContent = `${points > 0 ? '+' : ''}${points} очков`;
+            pointsChange.style.color = points > 0 ? '#51cf66' : '#ff6b6b';
+            
+            totalScore.textContent = `Всего очков: ${users[currentUser].score}`;
+            
+            showScreen('gameOverScreen');
+        }
+
+        // Initialize
+        showScreen('authScreen');
+    </script>
+</body>
+</html>
